@@ -16,6 +16,8 @@ const FORBIDDEN_GLOBALS = [
   /\bPointerEvent\b/,
   /\brequestAnimationFrame\b/,
   /\bperformance\.now\b/,
+  /\bthree\b/i,
+  /\bWebGLRenderingContext\b/,
 ];
 
 function collectTsFiles(dir: string): string[] {

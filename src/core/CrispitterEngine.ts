@@ -1,9 +1,11 @@
 import { AudioScheduler } from './audio/AudioScheduler';
 import { CrumbPool } from './particles/CrumbPool';
 import { SoftBodyMesh } from './physics/SoftBodyMesh';
+import { ViscoelasticIndent } from './physics/ViscoelasticIndent';
 import type { IAudioEngine, IHapticsAdapter } from './platform/interfaces';
 import { getNextPresetId, getPresetById, PRESETS } from './presets/presets';
 import { CrispShellModel } from './shell/CrispShellModel';
+import { ShellShardSystem } from './shell/ShellShardSystem';
 import type {
   AudioMode,
   GameSnapshot,
@@ -26,7 +28,9 @@ export interface CrispitterEngineOptions {
 export class CrispitterEngine {
   private preset: PresetConfig;
   private readonly mesh: SoftBodyMesh;
+  private readonly indent: ViscoelasticIndent;
   private readonly shell: CrispShellModel;
+  private readonly shards: ShellShardSystem;
   private readonly crumbs: CrumbPool;
   private readonly audio: AudioScheduler;
   private readonly haptics: IHapticsAdapter;
@@ -51,10 +55,16 @@ export class CrispitterEngine {
     this.rng = options.rng ?? Math.random;
     this.preset = getPresetById(options.initialPreset ?? 'tanghulu');
     this.mesh = new SoftBodyMesh(this.preset.physics, this.preset.containsPoint);
+    this.indent = new ViscoelasticIndent(this.preset.physics);
     this.shell = new CrispShellModel(
       this.preset.shell,
       this.preset.containsPoint,
       22,
+      this.rng,
+    );
+    this.shards = new ShellShardSystem(
+      this.preset.shell,
+      this.preset.containsPoint,
       this.rng,
     );
     this.crumbs = new CrumbPool(options.crumbCapacity ?? 220, this.rng);
@@ -66,13 +76,16 @@ export class CrispitterEngine {
 
   setTrayBounds(halfWidth: number, halfHeight: number): void {
     this.crumbs.setTrayBounds(halfWidth, halfHeight);
+    this.shards.setTrayBounds(halfWidth, halfHeight);
   }
 
   selectPreset(id: PresetId): void {
     if (this.preset.id === id) return;
     this.preset = getPresetById(id);
     this.mesh.configure(this.preset.physics, this.preset.containsPoint);
+    this.indent.configure(this.preset.physics);
     this.shell.rebuild(this.preset.shell, this.preset.containsPoint);
+    this.shards.rebuild(this.preset.shell, this.preset.containsPoint);
     this.crumbs.clear();
     this.sweepTrail.length = 0;
     this.interactionMode = 'idle';
@@ -92,14 +105,16 @@ export class CrispitterEngine {
 
   restoreShell(): void {
     this.shell.restore();
+    this.shards.restore();
     this.mesh.reset();
+    this.indent.reset();
     this.recoatFlash = 1.0;
     this.audio.triggerRestore();
     this.haptics.trigger('medium');
   }
 
   sweepTray(): number {
-    const count = this.crumbs.sweepAll();
+    const count = this.crumbs.sweepAll() + this.shards.sweepAll();
     if (count > 0) {
       this.crumbsSwept += count;
       this.audio.triggerCrumb(
@@ -144,10 +159,12 @@ export class CrispitterEngine {
       this.interactionMode = 'squeeze';
       this.squeezeCount++;
       this.mesh.applyTapImpulse(nx, ny, 0.95);
+      this.indent.beginPress(nx, ny);
 
       // Immediate press stress so crisp tapping (e.g. crème brûlée) feels responsive
       const fractures = this.shell.applyStress(nx, ny, 0.44, 0.25);
-      this.handleFractures(fractures);
+      const detached = this.shards.applyStress(nx, ny, 0.46, 0.34);
+      this.handleFractures(fractures, detached);
     } else {
       this.interactionMode = 'sweep';
       this.sweepTrail.push({ x: nx, y: ny, life: 1 });
@@ -171,17 +188,21 @@ export class CrispitterEngine {
 
     if (this.interactionMode === 'squeeze') {
       const strain = this.mesh.applyPointerForce(nx, ny, vx, vy, 1.0);
+      this.indent.movePress(nx, ny, 1.0);
       if (this.preset.containsPoint(nx, ny)) {
         const stressAmount = 0.08 + strain * 0.22 + Math.min(0.42, speed * 0.032);
         const fractures = this.shell.applyStress(nx, ny, stressAmount, 0.26);
-        this.handleFractures(fractures);
+        const detached = this.shards.applyStress(nx, ny, stressAmount * 1.1, 0.36);
+        this.handleFractures(fractures, detached);
       }
     } else if (this.interactionMode === 'sweep') {
       this.sweepTrail.push({ x: nx, y: ny, life: 1 });
       if (this.sweepTrail.length > 22) {
         this.sweepTrail.shift();
       }
-      const pushed = this.crumbs.sweep(nx, ny, vx, vy, 0.44);
+      const pushed =
+        this.crumbs.sweep(nx, ny, vx, vy, 0.44) +
+        this.shards.sweep(nx, ny, vx, vy, 0.48);
       if (pushed > 0 && speed > 0.35) {
         this.audio.triggerCrumb(
           this.simTimeMs,
@@ -199,6 +220,7 @@ export class CrispitterEngine {
     this.interactionMode = 'idle';
     this.prevPointerPos = null;
     this.pointerVelocity = { x: 0, y: 0 };
+    this.indent.endPress();
   }
 
   step(dt: number): void {
@@ -223,26 +245,31 @@ export class CrispitterEngine {
       );
       if (this.preset.containsPoint(x, y)) {
         const fractures = this.shell.applyStress(x, y, clampedDt * 1.15, 0.24);
-        this.handleFractures(fractures);
+        const detached = this.shards.applyStress(x, y, clampedDt * 1.25, 0.34);
+        this.handleFractures(fractures, detached);
       }
       this.pointerVelocity.x *= 0.8;
       this.pointerVelocity.y *= 0.8;
     }
 
-    // 1. Soft-body mesh physics
+    // 1. Soft-body mesh & viscoelastic indentation physics
     const meshEnergy = this.mesh.step(clampedDt);
+    const indentEnergy = this.indent.step(clampedDt);
 
-    // 2. 2.5D crumb pool physics
+    // 2. 3D crumb pool & detached Voronoi shard rigid-body physics
     const crumbEvents = this.crumbs.step(clampedDt, this.preset.crumb);
-    if (crumbEvents.sweptCount > 0) {
-      this.crumbsSwept += crumbEvents.sweptCount;
+    const shardEvents = this.shards.step(clampedDt, this.preset.crumb);
+    const sweptTotal = crumbEvents.sweptCount + shardEvents.sweptCount;
+    if (sweptTotal > 0) {
+      this.crumbsSwept += sweptTotal;
     }
-    if (crumbEvents.bounces > 0) {
+    const bounceCount = crumbEvents.bounces + shardEvents.bounces;
+    if (bounceCount > 0) {
       this.audio.triggerCrumb(
         this.simTimeMs,
         this.preset.id,
         this.preset.audio,
-        crumbEvents.maxBounceIntensity,
+        Math.max(crumbEvents.maxBounceIntensity, shardEvents.maxBounceIntensity),
         false,
       );
     }
@@ -252,10 +279,11 @@ export class CrispitterEngine {
       this.pointerVelocity.x,
       this.pointerVelocity.y,
     );
+    const combinedEnergy = Math.max(meshEnergy, indentEnergy);
     const activeSquish =
       this.interactionMode === 'squeeze'
-        ? Math.min(1, meshEnergy * 0.95 + dragSpeed * 0.08)
-        : meshEnergy * 0.35;
+        ? Math.min(1, combinedEnergy * 0.95 + dragSpeed * 0.08)
+        : combinedEnergy * 0.35;
     this.audio.updateSquish(
       this.preset.id,
       this.preset.audio,
@@ -292,31 +320,37 @@ export class CrispitterEngine {
 
   private handleFractures(
     fractures: ReturnType<CrispShellModel['applyStress']>,
+    detachedShards: ReturnType<ShellShardSystem['applyStress']> = [],
   ): void {
-    if (fractures.length === 0) return;
+    if (fractures.length === 0 && detachedShards.length === 0) return;
 
     let maxIntensity = 0;
-    for (const f of fractures) {
-      maxIntensity = Math.max(maxIntensity, f.intensity);
+    const events =
+      detachedShards.length > 0
+        ? detachedShards.map((d) => ({ x: d.x, y: d.y, intensity: d.intensity }))
+        : fractures.map((f) => ({ x: f.x, y: f.y, intensity: f.intensity }));
+
+    for (const ev of events) {
+      maxIntensity = Math.max(maxIntensity, ev.intensity);
       this.crumbs.spawnBurst(
-        f.x,
-        f.y,
+        ev.x,
+        ev.y,
         this.preset.shell.crumbsPerFracture,
         this.preset.crumb,
-        f.intensity,
+        ev.intensity,
       );
       this.audio.triggerCrack(
         this.simTimeMs,
         this.preset.id,
         this.preset.audio,
-        f.intensity,
+        ev.intensity,
       );
     }
 
     // Subtle screen micro-shake & haptic snap
     this.shakeIntensity = Math.min(
       1.0,
-      this.shakeIntensity + 0.32 + maxIntensity * 0.35,
+      this.shakeIntensity + 0.28 + maxIntensity * 0.32,
     );
     this.haptics.trigger(maxIntensity > 0.72 ? 'heavy' : 'medium');
   }
@@ -324,8 +358,14 @@ export class CrispitterEngine {
   getStats(): GameStats {
     return {
       presetId: this.preset.id,
-      breakagePercent: this.shell.getBreakagePercent(),
-      crackCount: this.shell.getCrackCount(),
+      breakagePercent: Math.max(
+        this.shards.getBreakagePercent(),
+        this.shell.getBreakagePercent(),
+      ),
+      crackCount: Math.max(
+        this.shards.getCrackCount(),
+        this.shell.getCrackCount(),
+      ),
       squeezeCount: this.squeezeCount,
       crumbsSwept: this.crumbsSwept,
       audioMode: this.audio.getMode(),
@@ -344,9 +384,12 @@ export class CrispitterEngine {
       meshCols: this.mesh.cols,
       meshRows: this.mesh.rows,
       meshNodes: this.mesh.nodes,
+      indentations: this.indent.deformers,
       crackLines: this.shell.getCrackLines(),
       fractureStamps: this.shell.getFractureStamps(),
+      shards: this.shards.shards,
       shellRevision: this.shell.getRevision(),
+      shardRevision: this.shards.getRevision(),
       fractureCount: this.shell.getFractureStamps().length,
       crumbs: this.crumbs.particles,
       sweepTrail: this.sweepTrail,

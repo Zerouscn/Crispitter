@@ -1,22 +1,22 @@
 import type { CrispitterEngine } from '../../core/CrispitterEngine';
 import type { IInputAdapter } from '../../core/platform/interfaces';
-import type { StageTransform } from './StageTransform';
+import type { StageRaycaster } from './ThreeRenderer';
 
 export class WebInputAdapter implements IInputAdapter {
   private readonly canvas: HTMLCanvasElement;
   private readonly engine: CrispitterEngine;
-  private readonly transform: StageTransform;
+  private readonly raycaster: StageRaycaster;
   private activePointerId: number | null = null;
   private lastMoveTime = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
     engine: CrispitterEngine,
-    transform: StageTransform,
+    raycaster: StageRaycaster,
   ) {
     this.canvas = canvas;
     this.engine = engine;
-    this.transform = transform;
+    this.raycaster = raycaster;
   }
 
   attach(): void {
@@ -56,7 +56,7 @@ export class WebInputAdapter implements IInputAdapter {
     }
 
     const rect = this.canvas.getBoundingClientRect();
-    const local = this.transform.screenToLocal(e.clientX, e.clientY, rect);
+    const local = this.raycaster.screenToLocal(e.clientX, e.clientY, rect);
     this.engine.onPointerDown(local.x, local.y);
   };
 
@@ -69,7 +69,7 @@ export class WebInputAdapter implements IInputAdapter {
     this.lastMoveTime = now;
 
     const rect = this.canvas.getBoundingClientRect();
-    const local = this.transform.screenToLocal(e.clientX, e.clientY, rect);
+    const local = this.raycaster.screenToLocal(e.clientX, e.clientY, rect);
     this.engine.onPointerMove(local.x, local.y, dt);
   };
 

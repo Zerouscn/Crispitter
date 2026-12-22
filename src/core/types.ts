@@ -129,6 +129,56 @@ export interface FractureStamp {
 
 export type ShellCellState = 'outside' | 'intact' | 'precracked' | 'broken';
 
+export type ShellShardState = 'intact' | 'precracked' | 'detached';
+
+export interface IndentDeformer {
+  x: number;
+  y: number;
+  depth: number;
+  targetDepth: number;
+  velocity: number;
+  radius: number;
+  bulgeStrength: number;
+  active: boolean;
+}
+
+export interface ShellShard {
+  id: number;
+  /** Local rest center on the snack surface in [-1, 1] */
+  cx: number;
+  cy: number;
+  /** Convex Voronoi polygon vertices relative to (cx, cy) */
+  polygon: Vec2[];
+  /** Effective outer radius of the polygon */
+  radius: number;
+  state: ShellShardState;
+  stress: number;
+  /** Pre-crack outward tilt angle in radians */
+  tiltAngle: number;
+  /** Normalized local tilt axis */
+  tiltAxisX: number;
+  tiltAxisY: number;
+  /** Pre-crack outward lift along surface normal */
+  liftHeight: number;
+  /** 3D rigid-body position when detached (z = height above tray) */
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  /** 3D Euler rotation angles when detached */
+  rx: number;
+  ry: number;
+  rz: number;
+  vrx: number;
+  vry: number;
+  vrz: number;
+  settled: boolean;
+  active: boolean;
+  colorIndex: number;
+}
+
 export interface CrumbParticle {
   id: number;
   active: boolean;
@@ -141,6 +191,10 @@ export interface CrumbParticle {
   vz: number;
   angle: number;
   vAngle: number;
+  rx: number;
+  ry: number;
+  vrx: number;
+  vry: number;
   size: number;
   color: string;
   highlightColor: string;
@@ -175,10 +229,13 @@ export interface GameSnapshot {
   meshCols: number;
   meshRows: number;
   meshNodes: readonly MeshNode[];
+  indentations: readonly IndentDeformer[];
   crackLines: readonly CrackLine[];
   fractureStamps: readonly FractureStamp[];
-  /** Increments when the shell is restored or preset changes (signals full offscreen rebuild) */
+  shards: readonly ShellShard[];
+  /** Increments when the shell is restored or preset changes (signals full rebuild) */
   shellRevision: number;
+  shardRevision: number;
   /** Number of fracture stamps currently applied */
   fractureCount: number;
   crumbs: readonly CrumbParticle[];
