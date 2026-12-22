@@ -31,6 +31,10 @@ export class CrumbPool {
         vz: 0,
         angle: 0,
         vAngle: 0,
+        rx: 0,
+        ry: 0,
+        vrx: 0,
+        vry: 0,
         size: 0.04,
         color: '#e5a64b',
         highlightColor: '#fff5d6',
@@ -72,6 +76,10 @@ export class CrumbPool {
       p.vz = 1.35 + this.rng() * 1.65 * (0.75 + intensity * 0.35);
       p.angle = this.rng() * Math.PI * 2;
       p.vAngle = (this.rng() - 0.5) * 14;
+      p.rx = this.rng() * Math.PI * 2;
+      p.ry = this.rng() * Math.PI * 2;
+      p.vrx = (this.rng() - 0.5) * 14;
+      p.vry = (this.rng() - 0.5) * 14;
       p.size =
         profile.minSize + this.rng() * (profile.maxSize - profile.minSize);
       p.color =
@@ -205,6 +213,8 @@ export class CrumbPool {
         p.z += p.vz * clampedDt;
         p.vz -= gravity * clampedDt;
         p.angle += p.vAngle * clampedDt;
+        p.rx += p.vrx * clampedDt;
+        p.ry += p.vry * clampedDt;
 
         // Ground collision & bounce
         if (p.z <= 0) {
@@ -216,6 +226,8 @@ export class CrumbPool {
             p.vx *= profile.friction;
             p.vy *= profile.friction;
             p.vAngle *= 0.72;
+            p.vrx *= 0.65;
+            p.vry *= 0.65;
             events.bounces++;
             events.maxBounceIntensity = Math.max(
               events.maxBounceIntensity,
@@ -228,11 +240,15 @@ export class CrumbPool {
             p.vx *= drag;
             p.vy *= drag;
             p.vAngle *= drag;
+            p.vrx *= drag;
+            p.vry *= drag;
 
             if (Math.hypot(p.vx, p.vy) < 0.04) {
               p.vx = 0;
               p.vy = 0;
               p.vAngle = 0;
+              p.vrx = 0;
+              p.vry = 0;
               p.settled = true;
             }
           }

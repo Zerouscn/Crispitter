@@ -1,6 +1,5 @@
 import './styles.css';
-import { Canvas2DRenderer } from './adapters/web/Canvas2DRenderer';
-import { StageTransform } from './adapters/web/StageTransform';
+import { ThreeRenderer } from './adapters/web/ThreeRenderer';
 import { WebAudioEngine } from './adapters/web/WebAudioEngine';
 import { WebHapticsAdapter } from './adapters/web/WebHapticsAdapter';
 import { WebInputAdapter } from './adapters/web/WebInputAdapter';
@@ -36,8 +35,7 @@ function bootstrap(): void {
   const audioIcon = document.getElementById('audio-icon')!;
   const audioLabel = document.getElementById('audio-label')!;
 
-  // Wire core engine with Web adapters
-  const transform = new StageTransform();
+  // Wire core engine with Web adapters (Three.js 3D + real ASMR audio)
   const audioEngine = new WebAudioEngine();
   const haptics = new WebHapticsAdapter();
   const engine = new CrispitterEngine({
@@ -45,8 +43,8 @@ function bootstrap(): void {
     audioEngine,
     haptics,
   });
-  const renderer = new Canvas2DRenderer(canvas, transform);
-  const input = new WebInputAdapter(canvas, engine, transform);
+  const renderer = new ThreeRenderer(canvas);
+  const input = new WebInputAdapter(canvas, engine, renderer);
   input.attach();
 
   // Build preset selector chips
@@ -109,7 +107,7 @@ function bootstrap(): void {
   function handleResize(): void {
     const rect = stageFrame!.getBoundingClientRect();
     renderer.resize(rect.width, rect.height, window.devicePixelRatio || 1);
-    const bounds = transform.getTrayHalfBounds();
+    const bounds = renderer.getTrayHalfBounds();
     engine.setTrayBounds(bounds.halfWidth, bounds.halfHeight);
   }
 
