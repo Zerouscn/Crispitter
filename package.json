@@ -1,0 +1,21 @@
+{
+  "name": "crispitter",
+  "private": true,
+  "version": "0.1.0",
+  "description": "「脆皮捏捏乐」 (Crispitter) — Tactile mobile H5 crispy snack squishy & ASMR simulator",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  }
+}

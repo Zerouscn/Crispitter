@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#f8f2ea" />
+    <title>脆皮捏捏乐 · Crispitter</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <main class="stage-frame" aria-label="脆皮捏捏乐互动桌面">
+        <canvas id="game-canvas" class="game-canvas"></canvas>
+
+        <!-- Top floating stats capsule -->
+        <header class="top-hud">
+          <div class="stats-capsule" role="status" aria-live="polite">
+            <div class="snack-identity">
+              <span id="hud-badge" class="snack-badge" aria-hidden="true">🍓</span>
+              <div class="snack-titles">
+                <div id="hud-name" class="snack-name">冰糖草莓</div>
+                <div id="hud-subtitle" class="snack-subtitle">琉璃脆糖壳 · 爆汁鲜草莓</div>
+              </div>
+            </div>
+
+            <div class="stats-metrics">
+              <div class="metric-block">
+                <div class="metric-row">
+                  <span class="metric-label">破脆度</span>
+                  <span id="hud-breakage" class="metric-value">0%</span>
+                </div>
+                <div class="progress-track">
+                  <div id="hud-progress-fill" class="progress-fill"></div>
+                </div>
+              </div>
+
+              <div class="metric-divider" aria-hidden="true"></div>
+
+              <div class="metric-block metric-cracks">
+                <span class="metric-label">咔滋</span>
+                <span id="hud-cracks" class="metric-value">0</span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- Gentle onboarding hint -->
+        <div id="play-hint" class="play-hint" aria-hidden="true">
+          按压捏碎脆皮 · 划动桌面扫除碎屑
+        </div>
+
+        <!-- Preset picker sheet (toggled via 换款) -->
+        <section
+          id="preset-drawer"
+          class="preset-drawer"
+          aria-label="选择脆皮小食"
+          hidden
+        >
+          <div id="preset-list" class="preset-list"></div>
+        </section>
+
+        <!-- Bottom single-handed action bar -->
+        <nav class="bottom-bar" aria-label="快捷操作">
+          <button id="btn-switch" type="button" class="action-btn">
+            <span class="action-icon" aria-hidden="true">🧁</span>
+            <span class="action-label">换款</span>
+          </button>
+
+          <button id="btn-sweep" type="button" class="action-btn">
+            <span class="action-icon" aria-hidden="true">🧹</span>
+            <span class="action-label">扫净桌面</span>
+          </button>
+
+          <button id="btn-restore" type="button" class="action-btn action-btn-primary">
+            <span class="action-icon" aria-hidden="true">✨</span>
+            <span class="action-label">重新裹粉</span>
+          </button>
+
+          <button id="btn-audio" type="button" class="action-btn">
+            <span id="audio-icon" class="action-icon" aria-hidden="true">🎧</span>
+            <span id="audio-label" class="action-label">真实 ASMR</span>
+          </button>
+        </nav>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
